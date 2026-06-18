@@ -1354,6 +1354,15 @@ function loadSavedState() {
 
 const students    = () => S.groups[S.currentGroupId]?.students || [];
 const threshold   = () => S.settings.passThreshold;
+function filteredStudents() {
+  const filter = document.getElementById('sideFilter')?.value || 'all';
+  const t = threshold();
+  const all = students();
+  if (filter === 'pass') return all.filter(s => s.totalCurso !== null && s.totalCurso >= t);
+  if (filter === 'fail') return all.filter(s => s.totalCurso !== null && s.totalCurso < t);
+  if (filter === 'risk') return all.filter(s => s.totalCurso !== null && s.totalCurso < t + 1);
+  return all;
+}
 const allGroups   = () => Object.values(S.groups);
 const groupCount  = () => Object.keys(S.groups).length;
 
@@ -1686,12 +1695,14 @@ function avg(arr) {
   const v = arr.filter(x => x !== null && x !== undefined);
   return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null;
 }
-function classAvg(field) {
-  return avg(students().map(s => field==='totalCurso' ? s.totalCurso : s[field]?.total ?? null));
+function classAvg(field, arr) {
+  const list = arr || students();
+  return avg(list.map(s => field==='totalCurso' ? s.totalCurso : s[field]?.total ?? null));
 }
-function passRate(field) {
+function passRate(field, arr) {
   const t = threshold();
-  const valid = students().filter(s => (field==='totalCurso' ? s.totalCurso : s[field]?.total) !== null);
+  const list = arr || students();
+  const valid = list.filter(s => (field==='totalCurso' ? s.totalCurso : s[field]?.total) !== null);
   if (!valid.length) return 0;
   const pass = valid.filter(s => (field==='totalCurso' ? s.totalCurso : s[field]?.total) >= t);
   return Math.round(pass.length/valid.length*100);
@@ -1791,13 +1802,16 @@ function renderAll(onlyActive = false) {
 function renderDashboard() {
   if (!students().length) return;
   const t = threshold();
-  const ss = students();
+  const ss = filteredStudents();
   const total = ss.length;
   const passing = ss.filter(s => s.totalCurso >= t).length;
   const tcAvg = avg(ss.map(s => s.totalCurso));
   const withPending = ss.filter(s => getFailingItems(s).length > 0).length;
 
-  document.getElementById('dashSubtitle').textContent = `— ${total} alumnos · ${S.groups[S.currentGroupId]?.name}`;
+  const filterVal = document.getElementById('sideFilter')?.value || 'all';
+  const filterLabels = { pass:'Solo aprobados', fail:'Solo suspensos', risk:'En riesgo (<6)' };
+  const filterTag = filterVal !== 'all' ? ` · 🔍 ${filterLabels[filterVal]}` : '';
+  document.getElementById('dashSubtitle').textContent = `— ${total} alumnos · ${S.groups[S.currentGroupId]?.name}${filterTag}`;
 
   const circ = 138.2; // 2π × r22
   const ring = (pct, color) => {
@@ -1810,9 +1824,9 @@ function renderDashboard() {
       <div class="ring-label">${Math.round(pct)}%</div>
     </div>`;
   };
-  const pr = passRate('totalCurso');
-  const p1 = passRate('t1'), p2 = passRate('t2'), p3 = passRate('t3');
-  const c1 = classAvg('t1'), c2 = classAvg('t2'), c3 = classAvg('t3');
+  const pr = passRate('totalCurso', ss);
+  const p1 = passRate('t1', ss), p2 = passRate('t2', ss), p3 = passRate('t3', ss);
+  const c1 = classAvg('t1', ss), c2 = classAvg('t2', ss), c3 = classAvg('t3', ss);
   document.getElementById('statsGrid').innerHTML = `
     <div class="stat-card c-primary"><div class="stat-card-inner"><div class="stat-card-info">
       <div class="label">Media del curso</div>
@@ -1863,8 +1877,9 @@ function renderDashboard() {
 
   const sel = document.getElementById('evolutionStudentSel');
   const prev = sel.value;
+  const allSs = students();
   sel.innerHTML = '<option value="">— Superponer alumno —</option>' +
-    ss.map(s => `<option value="${s.idx}">${s.nombre} ${s.apellidos}</option>`).join('');
+    allSs.map(s => `<option value="${s.idx}">${s.nombre} ${s.apellidos}</option>`).join('');
   if (prev) sel.value = prev;
 
   // Confetti when 100% pass rate
@@ -1882,7 +1897,7 @@ let charts = {};
 function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
 
 function renderCharts() {
-  const ss = students();
+  const ss = filteredStudents();
   const t = threshold();
 
   // Ranking — scroll horizontal cuando >25 alumnos
@@ -2007,8 +2022,8 @@ function renderCharts() {
 
   // ── % Aprobados por trimestre ──────────────────────────────
   destroyChart('chartPassRate');
-  const prT1 = passRate('t1'), prT2 = passRate('t2'), prT3 = passRate('t3');
-  const avT1 = classAvg('t1'), avT2 = classAvg('t2'), avT3 = classAvg('t3');
+  const prT1 = passRate('t1', ss), prT2 = passRate('t2', ss), prT3 = passRate('t3', ss);
+  const avT1 = classAvg('t1', ss), avT2 = classAvg('t2', ss), avT3 = classAvg('t3', ss);
   const barColor = p => p >= 70 ? 'rgba(22,163,74,.8)' : p >= 50 ? 'rgba(245,158,11,.8)' : 'rgba(220,38,38,.8)';
   charts.chartPassRate = new Chart(document.getElementById('chartPassRate'), {
     type: 'bar',
@@ -2117,7 +2132,7 @@ function renderCharts() {
 
 function updateEvolutionChart() {
   destroyChart('chartEvolution');
-  const ss = students();
+  const ss = filteredStudents();
   const t = threshold();
   if (!ss.length) return;
 
@@ -2142,7 +2157,7 @@ function updateEvolutionChart() {
 
   const selIdx = document.getElementById('evolutionStudentSel').value;
   if (selIdx !== '') {
-    const s = ss.find(x => String(x.idx) === String(selIdx));
+    const s = students().find(x => String(x.idx) === String(selIdx));
     if (s) {
       const sPred = (s.t1.total !== null && s.t2.total !== null) ? clamp(2*s.t2.total - s.t1.total) : null;
       datasets.push({
