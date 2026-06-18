@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/moises/Library/Application Support/Claude/local-agent-mode-sessions/skills-plugin/5c0933b4-c233-401b-9f72-c3ecff296395/a99327fa-d6fd-4f19-a75b-2a19c5f29919/skills/xlsx/**)",
+      "Bash(python3 -)",
+      "Bash(awk -F: '$2 > 2104 {print; exit}')",
+      "Bash(awk -F: '$2+0 > 2104 {print; exit}')",
+      "Bash(awk 'NR>=2100 && NR<=2115' \"/Users/moises/Downloads/4. WEBs AI/dashboard-calificaciones/index.html\")",
+      "Bash(python3 -c ' *)",
+      "Bash(grep -n \"a\\\\.toFixed\\\\|color\\\\}\\\\\"\\\\${a\" \"/Users/moises/Downloads/4. WEBs AI/dashboard-calificaciones/index.html\")"
+    ]
+  }
+}
